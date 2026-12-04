@@ -1,0 +1,11 @@
+{
+  "initial": [
+    {"operation":"insert","id":"alpha","name":"Synthetic Alpha","amount_cents":125},
+    {"operation":"insert","id":"beta","name":"Synthetic Beta","amount_cents":250}
+  ],
+  "subsequent": [
+    {"operation":"update","id":"alpha","name":"Synthetic Alpha Updated","amount_cents":500},
+    {"operation":"delete","id":"beta"},
+    {"operation":"insert","id":"gamma","name":"Synthetic Gamma","amount_cents":75}
+  ]
+}

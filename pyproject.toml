@@ -1,0 +1,35 @@
+[project]
+name = "project100-incremental-data-synchronization"
+version = "1.0.0"
+requires-python = ">=3.12,<3.13"
+description = "Project 065: bounded educational data engineering laboratory"
+readme = "README.md"
+dependencies = []
+
+[project.scripts]
+syncdb = "syncdb.__main__:main"
+
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["syncdb*"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--basetemp=.scratch/pytest"
+
+[tool.coverage.run]
+source = ["syncdb"]
+branch = true
+
+[tool.project100]
+package = "syncdb"

@@ -1,0 +1,38 @@
+{
+  "title": "Incremental Data Synchronization",
+  "description": "A local SQLite replication laboratory with atomic source journals, bounded destination batches, durable checkpoints, source lineage validation and deterministic state reconciliation. Personal learning remains pending.",
+  "technologies": [
+    "Python 3.12",
+    "SQLite",
+    "SQL",
+    "JSON",
+    "SHA-256",
+    "UUID",
+    "pytest",
+    "GitHub Actions"
+  ],
+  "architecture": "An explicitly owned SQLite source records mutations and hash-linked before/after journal entries atomically. Read-only source snapshots validate complete bounded history; destination transactions check source UUID, checkpoint hash and prefix state before applying a bounded batch and advancing its checkpoint together. Fixed reports distinguish record equivalence from caught-up history.",
+  "challenges": [
+    "Keeping source mutations and append-only journal entries atomic without sequence gaps after rollback.",
+    "Validating source lineage, full journal transitions and destination checkpoint state before incremental application.",
+    "Propagating updates and deletions while preserving the last committed replica state across interrupted batches and restarts."
+  ],
+  "decisions": [
+    "Use a fixed record schema with stable identifiers, bounded names and exact native integer cents.",
+    "Validate a SHA-256-linked journal and reconstructed state within a read-only source snapshot, then atomically commit destination data and checkpoint advancement.",
+    "Refuse unrelated paths, schema changes and inconsistent history; retain files for inspection instead of silently repairing or overwriting them."
+  ],
+  "limitations": [
+    "Plaintext trusted local SQLite files; SHA-256 integrity checks do not authenticate a source against privileged rewrites.",
+    "Every incremental write batch replays full bounded history, with 10,000-entry/record caps and at most 1,000 applied entries per transaction.",
+    "DELETE journal mode and five-second lock waits; no network replication, schema migration, history compaction, production durability or distributed exactly-once claim.",
+    "State equality can precede checkpoint catch-up when pending changes have a net-zero effect; reports expose both state and sequence position."
+  ],
+  "challenge": "Add safe full resynchronization into a newly selected destination database without overwriting the existing replica. Reserved; unimplemented.",
+  "resume_draft": "Built a local SQLite replication system with atomic source change journaling, bounded destination transactions, durable checkpoints, SHA-256 lineage validation, deletion propagation, restart/resume handling and deterministic reconciliation.",
+  "learningOutcomes": [
+    "Pending personal review: change journals, transaction boundaries, snapshots and durable replication checkpoints.",
+    "Pending personal walkthrough: trace hash-chain validation, deletion propagation, interrupted-batch rollback and restart/resume.",
+    "Pending independent practice: safe full resynchronization into a newly selected destination while preserving the existing replica."
+  ]
+}

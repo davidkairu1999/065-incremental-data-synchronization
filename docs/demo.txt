@@ -1,0 +1,179 @@
+Project 065 actual SQLite synchronization (Darwin, Python 3.12.2)
+Source mutations are intentional; replication opens the source read-only.
+
+$ syncdb init-source --source <owned-temp>/source.sqlite
+{
+  "role": "source",
+  "source_id": "9dab35e3-71ad-4087-b42a-952c72bb324d",
+  "version": 1
+}
+
+$ syncdb init-replica --source <owned-temp>/source.sqlite --replica <owned-temp>/replica.sqlite
+{
+  "role": "replica",
+  "source_id": "9dab35e3-71ad-4087-b42a-952c72bb324d",
+  "version": 1
+}
+
+$ syncdb mutate insert alpha
+{
+  "id": "alpha",
+  "operation": "insert",
+  "sequence": 1
+}
+
+$ syncdb mutate insert beta
+{
+  "id": "beta",
+  "operation": "insert",
+  "sequence": 2
+}
+
+$ syncdb sync --batch-size 1
+{
+  "applied": 1,
+  "checkpoint": 1,
+  "remaining": 1,
+  "source_head": 2
+}
+
+$ syncdb reconcile (one pending change; exit 1)
+{
+  "checkpoint": 1,
+  "equivalent": false,
+  "replica_count": 1,
+  "replica_sha256": "b6f42f6f156f004b59551e2664495a2164e25d96dc006a1b2636b1fd8a2d15d9",
+  "source_count": 2,
+  "source_head": 2,
+  "source_sha256": "359be0be80c920de5013d973e9886e0a80a63a0b7da7861026fcaa8d55ebbf60"
+}
+
+$ syncdb sync (resume in a new process)
+{
+  "applied": 1,
+  "checkpoint": 2,
+  "remaining": 0,
+  "source_head": 2
+}
+
+$ syncdb sync (no-op repeat)
+{
+  "applied": 0,
+  "checkpoint": 2,
+  "remaining": 0,
+  "source_head": 2
+}
+
+$ syncdb mutate update alpha
+{
+  "id": "alpha",
+  "operation": "update",
+  "sequence": 3
+}
+
+$ syncdb mutate delete beta
+{
+  "id": "beta",
+  "operation": "delete",
+  "sequence": 4
+}
+
+$ syncdb mutate insert gamma
+{
+  "id": "gamma",
+  "operation": "insert",
+  "sequence": 5
+}
+
+$ syncdb mutate insert never --fail-after-journal (exit 2)
+{
+  "error": "injected source mutation failure"
+}
+
+$ syncdb records --db <owned-temp>/replica.sqlite
+[
+  {
+    "amount_cents": 125,
+    "id": "alpha",
+    "name": "Synthetic Alpha"
+  },
+  {
+    "amount_cents": 250,
+    "id": "beta",
+    "name": "Synthetic Beta"
+  }
+]
+
+$ syncdb sync --fail-after 1 (exit 2)
+{
+  "error": "injected replication failure"
+}
+
+$ syncdb status (replica rollback)
+{
+  "checkpoint": 2,
+  "pending": 3,
+  "replica_records": 2,
+  "source_head": 5,
+  "source_id": "9dab35e3-71ad-4087-b42a-952c72bb324d",
+  "source_records": 2
+}
+
+$ syncdb records (rollback preserves earlier state)
+[
+  {
+    "amount_cents": 125,
+    "id": "alpha",
+    "name": "Synthetic Alpha"
+  },
+  {
+    "amount_cents": 250,
+    "id": "beta",
+    "name": "Synthetic Beta"
+  }
+]
+
+$ syncdb sync --batch-size 2 (restart/resume)
+{
+  "applied": 2,
+  "checkpoint": 4,
+  "remaining": 1,
+  "source_head": 5
+}
+
+$ syncdb sync (apply remaining change)
+{
+  "applied": 1,
+  "checkpoint": 5,
+  "remaining": 0,
+  "source_head": 5
+}
+
+$ syncdb reconcile (caught up)
+{
+  "checkpoint": 5,
+  "equivalent": true,
+  "replica_count": 2,
+  "replica_sha256": "18b81215a8f29f8b10a0eb5474778ac0bfa518082ce911bcb455aebafb3e6820",
+  "source_count": 2,
+  "source_head": 5,
+  "source_sha256": "18b81215a8f29f8b10a0eb5474778ac0bfa518082ce911bcb455aebafb3e6820"
+}
+
+$ syncdb records (final replica)
+[
+  {
+    "amount_cents": 500,
+    "id": "alpha",
+    "name": "Synthetic Alpha Updated"
+  },
+  {
+    "amount_cents": 75,
+    "id": "gamma",
+    "name": "Synthetic Gamma"
+  }
+]
+
+VERIFIED: 5 source journal entries; inserts/updates/deletion propagated; final amount 575 cents.
+VERIFIED: source and replica rollback; bounded batches; restart/resume; no-op repeats; equal state hashes.
+VERIFIED: source bytes/mtimes unchanged during replication/read phases; fixture preserved; owned state removed.
